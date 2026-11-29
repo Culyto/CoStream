@@ -1,0 +1,16 @@
+const $=id=>document.getElementById(id);
+const panel=$('platform-panel'),card=$('platform-card'),toggle=$('toggle-platforms'),notice=$('platform-notice');
+let owner=false,opened=false,timer=null,generation=0,working=false,authorizationAvailable=false;
+async function request(path,body){const r=await fetch('/api/streaming/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Error de conexión');return d;}
+function render(d){if(d.role!=='owner'){setPlatformOwner(false);return;}authorizationAvailable=d.authorizationAvailable===true;for(const p of ['twitch','youtube','kick']){const s=d.platforms[p];$(p+'-state').textContent=s.state+(s.channel?' · '+s.channel:'');$(p+'-details').textContent=(!s.configured?'Faltan credenciales del servidor. ':'')+(s.details||[]).join(' · ');const auth=panel.querySelector('[data-auth="'+p+'"]');if(auth)auth.disabled=working||!authorizationAvailable||!s.configured;}
+$('platform-auth-hint').hidden=authorizationAvailable; if(d.authorizationUrl)$('platform-auth-link').href=d.authorizationUrl; if(d.authorizationOrigin){$('platform-redirects').hidden=false;for(const p of ['twitch','youtube'])$(p+'-redirect').textContent=d.authorizationOrigin+'/api/streaming/callback/'+p;}else $('platform-redirects').hidden=true;
+if(d.video&&!$('video').value)$('video').value=d.video;
+}
+async function refresh(g){if(!owner||!opened||g!==generation)return;try{const d=await request('status');if(g===generation&&owner&&opened)render(d);}catch(e){if(g===generation)notice.textContent=e.message;}finally{if(g===generation&&owner&&opened)timer=setTimeout(()=>refresh(g),2000);}}
+function show(open){clearTimeout(timer);generation++;opened=owner&&open;panel.hidden=!opened;toggle.setAttribute('aria-expanded',String(opened));toggle.textContent=opened?'Cerrar configuración':'Configurar plataformas →';if(opened){$('platform-auth-hint').hidden=true;refresh(generation);panel.scrollIntoView({block:'nearest'});}}
+export function setPlatformOwner(value){owner=value;card.hidden=!owner;if(!owner){show(false);return;}if(new URLSearchParams(location.search).get('platforms')==='1'&&!opened)show(true);}
+toggle.onclick=()=>show(!opened);$('close-platforms').onclick=()=>{show(false);toggle.focus();};
+async function run(b,fn){if(!owner||working)return;working=true;const buttons=[...panel.querySelectorAll('[data-auth],[data-command],[data-disconnect]')];buttons.forEach(x=>x.disabled=true);notice.textContent='';try{await fn();notice.textContent='Configuración actualizada.';}catch(e){notice.textContent=e.message;}finally{working=false;buttons.forEach(x=>x.disabled=x.hasAttribute('data-auth')&&!authorizationAvailable);if(opened){clearTimeout(timer);generation++;refresh(generation);}}}
+for(const b of panel.querySelectorAll('[data-auth]'))b.onclick=()=>run(b,async()=>{const d=await request('begin',{platform:b.dataset.auth});location.assign(d.url);});
+for(const b of panel.querySelectorAll('[data-disconnect]'))b.onclick=()=>run(b,()=>request('command',{action:'disconnect',platform:b.dataset.disconnect}));
+for(const b of panel.querySelectorAll('[data-command]'))b.onclick=()=>run(b,()=>request('command',{action:b.dataset.command,video:$('video').value.trim(),slug:$('slug').value.trim()}));

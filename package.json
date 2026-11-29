@@ -1,0 +1,14 @@
+{
+  "name": "costream-studio",
+  "version": "0.9.11",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "backup": "node maintenance.mjs backup",
+    "verify-backup": "node maintenance.mjs verify",
+    "restore": "node maintenance.mjs restore",
+    "launcher": "node launcher.mjs"
+  }
+}
