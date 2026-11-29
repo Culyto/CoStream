@@ -1,0 +1,9 @@
+.runtime/
+node_modules/
+.env
+.env.*
+*.zip
+tools/
+
+.backups/
+.runtime-restored*/
